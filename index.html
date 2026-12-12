@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>3D Fermer v3 — To‘g‘ri Yurish, Traktor, Kombayn va Katta Ferma</title>
+<style>
+  :root {
+    --panel: rgba(16, 26, 20, 0.88);
+    --panel-border: rgba(255, 248, 225, 0.25);
+    --accent: #f4b41a;
+    --accent-2: #58c94b;
+    --sky-accent: #56c2ff;
+    --text: #fff9eb;
+    --muted: #c9d6c5;
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #142219; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--text);
+  }
+  #gameCanvas { display: block; width: 100%; height: 100%; }
+
+  .hud-top {
+    position: fixed; top: 10px; left: 10px; right: 10px; z-index: 15;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+    pointer-events: none;
+  }
+  .hud-group {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    pointer-events: auto;
+  }
+  .pill {
+    background: var(--panel); border: 1px solid var(--panel-border);
+    backdrop-filter: blur(8px); border-radius: 999px;
+    padding: 6px 12px; font-size: 13px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+  }
+  .pill .val { color: var(--accent); font-weight: 800; }
+  .pill .val.green { color: var(--accent-2); }
+  .pill .val.blue { color: var(--sky-accent); }
+
+  button.btn {
+    background: var(--panel); border: 1px solid var(--panel-border);
+    backdrop-filter: blur(8px); color: var(--text);
+    border-radius: 10px; padding: 7px 11px; font-size: 12px; font-weight: 700;
+    cursor: pointer; transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  }
+  button.btn:hover { background: rgba(34, 52, 40, 0.94); border-color: rgba(255,248,225,0.45); }
+  button.btn:active { transform: scale(0.96); }
+  button.btn.primary {
+    background: linear-gradient(135deg, #43b038, #2b8224);
+    border-color: rgba(185, 255, 175, 0.45); color: #fff;
+  }
+  button.btn.gold {
+    background: linear-gradient(135deg, #f5b82e, #d48806);
+    border-color: rgba(255, 240, 180, 0.55); color: #1b1404;
+  }
+  button.btn.veh {
+    background: linear-gradient(135deg, #2589bd, #155e8a);
+    border-color: rgba(170, 232, 255, 0.5); color: #fff;
+  }
+  button.btn.veh.active-veh {
+    box-shadow: 0 0 0 2px #ffd166, 0 6px 18px rgba(41, 152, 227, 0.55);
+  }
+
+  .center-tip {
+    position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 15;
+    background: rgba(15, 24, 18, 0.88); border: 1px solid rgba(244, 180, 26, 0.45);
+    border-radius: 12px; padding: 7px 14px; font-size: 12.5px; font-weight: 600;
+    text-align: center; pointer-events: none; max-width: 94vw;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+  }
+  .center-tip kbd {
+    background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 5px; padding: 1px 6px; font-size: 11px; color: var(--accent);
+  }
+
+  .toast {
+    position: fixed; top: 108px; left: 50%; transform: translateX(-50%); z-index: 30;
+    background: rgba(22, 34, 26, 0.96); border: 1px solid var(--accent);
+    color: var(--text); padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(4px); }
+
+  .hotbar-wrap {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 16;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    pointer-events: none; max-width: 98vw;
+  }
+  .hotbar {
+    display: flex; align-items: center; gap: 5px;
+    background: var(--panel); border: 1px solid var(--panel-border);
+    backdrop-filter: blur(10px); padding: 6px 8px; border-radius: 16px;
+    pointer-events: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.42);
+    overflow-x: auto; max-width: 96vw;
+  }
+  .slot {
+    position: relative; width: 49px; height: 55px; border-radius: 11px;
+    background: rgba(255,255,255,0.06); border: 2px solid transparent;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0; transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+  .slot:hover { background: rgba(255,255,255,0.12); }
+  .slot.active {
+    border-color: var(--accent); background: rgba(244, 180, 26, 0.18);
+    transform: translateY(-4px);
+  }
+  .slot .num {
+    position: absolute; top: 2px; left: 5px; font-size: 9px; opacity: 0.72; font-weight: 700;
+  }
+  .slot .ico { font-size: 18px; line-height: 1.1; }
+  .slot .lbl { font-size: 9.5px; font-weight: 700; margin-top: 2px; white-space: nowrap; }
+  .slot .cnt {
+    position: absolute; bottom: 2px; right: 4px; font-size: 9.5px; font-weight: 800;
+    color: #b7ffae; text-shadow: 0 1px 2px #000;
+  }
+
+  #joyZone {
+    position: fixed; left: 18px; bottom: 86px; width: 124px; height: 124px; z-index: 15;
+    border-radius: 50%; background: rgba(20, 32, 24, 0.42); border: 2px solid rgba(255,255,255,0.2);
+    display: none; align-items: center; justify-content: center;
+  }
+  #joyKnob {
+    width: 48px; height: 48px; border-radius: 50%;
+    background: rgba(244, 180, 26, 0.78); border: 2px solid #fff;
+    transform: translate(0px, 0px);
+  }
+  .touch-actions {
+    position: fixed; right: 18px; bottom: 86px; z-index: 15;
+    display: none; flex-direction: column; gap: 8px;
+  }
+  @media (hover: none) and (pointer: coarse) {
+    #joyZone, .touch-actions { display: flex; }
+  }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 40;
+    background: rgba(6, 11, 8, 0.72); backdrop-filter: blur(5px);
+    display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 720px; max-height: 86vh; overflow-y: auto;
+    background: #17251c; border: 1px solid rgba(255,248,225,0.25);
+    border-radius: 18px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+  }
+  .modal-head {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 10px; margin-bottom: 14px;
+  }
+  .modal-head h2 { margin: 0; font-size: 18px; }
+  .grid-cards {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 10px;
+  }
+  .shop-item {
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 12px; padding: 11px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .shop-item .top { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 14px; }
+  .shop-item .meta { font-size: 11px; color: var(--muted); line-height: 1.35; }
+  .shop-item button { width: 100%; margin-top: auto; }
+
+  .help-box {
+    position: fixed; right: 12px; top: 56px; z-index: 20; width: 280px;
+    background: var(--panel); border: 1px solid var(--panel-border);
+    backdrop-filter: blur(10px); border-radius: 14px; padding: 12px;
+    font-size: 12px; line-height: 1.5; display: none; box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+  }
+  .help-box.open { display: block; }
+  .help-box h3 { margin: 0 0 6px; font-size: 13px; color: var(--accent); }
+  .help-box ul { margin: 0; padding-left: 16px; color: var(--muted); }
+  .help-box li { margin-bottom: 3px; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" tabindex="0"></canvas>
+
+<!-- Top HUD -->
+<div class="hud-top">
+  <div class="hud-group">
+    <div class="pill">💰 <span id="coinsVal" class="val">350</span></div>
+    <div class="pill">💧 Suv: <span id="waterVal" class="val green">100</span>%</div>
+    <div class="pill">🌾 Hosil: <span id="harvestCountVal" class="val">0</span></div>
+    <div class="pill">🚜 Rejim: <span id="modeVal" class="val blue">Fermer</span></div>
+    <div class="pill">🕒 <span id="dayTimeVal" class="val">1-kun · Kunduz</span></div>
+  </div>
+  <div class="hud-group">
+    <button id="btnTractor" class="btn veh" onclick="toggleVehicle('tractor')">🚜 Traktor (F)</button>
+    <button id="btnHarvester" class="btn veh" onclick="toggleVehicle('harvester')">🌾 Kombayn (G)</button>
+    <button id="btnTruck" class="btn veh" onclick="toggleVehicle('truck')">🚚 Yuk mashina (T)</button>
+    <button class="btn gold" onclick="openModal('market')">🛒 Bozor & Urag‘</button>
+    <button class="btn primary" onclick="openModal('barn')">🧺 Ombor & Sotish</button>
+    <button class="btn" onclick="waterAllOrRefill()">🚿 Sug‘orish</button>
+    <button class="btn" onclick="toggleHelp()">❓</button>
+  </div>
+</div>
+
+<!-- Nearest Plot / Context Tip -->
+<div id="contextTip" class="center-tip">
+  WASD bilan yuring · <kbd>F</kbd> Traktor (yer ag‘daradi) · <kbd>G</kbd> Kombayn (bug‘doy/ekin o‘radi) · <kbd>T</kbd> Yuk mashina (hosil tashish + sotish)
+</div>
+
+<!-- Toast Notification -->
+<div id="toast" class="toast"></div>
+
+<!-- Help Box -->
+<div id="helpBox" class="help-box">
+  <h3>3D Fermer v3 Boshqaruvi</h3>
+  <ul>
+    <li><b>W A S D / Strelka:</b> Fermer yoki mashinani aniq yo‘nalishda haydash</li>
+    <li><b>F:</b> Traktor — ustidan o‘tgan polizlarni ag‘darib/yumshatib ketadi!</li>
+    <li><b>G:</b> Kombayn — bug‘doy va pishgan ekinlarni o‘rib oladi!</li>
+    <li><b>T:</b> Yuk mashinasi — ombordan hosil yuklab, darvozadan o‘tganda +20% bonus bilan sotadi!</li>
+    <li><b>R:</b> Mashinadan tushib piyoda fermerga qaytish</li>
+    <li><b>1–8 tugmalar:</b> Asbob yoki ko‘plab urug‘ turlaridan tanlash</li>
+    <li><b>E / Chap tugma:</b> Ekish / Sug‘orish / Yig‘ish</li>
+  </ul>
+</div>
+
+<!-- Touch Controls -->
+<div id="joyZone"><div id="joyKnob"></div></div>
+<div class="touch-actions">
+  <button class="btn primary" onclick="interactWithNearestPlot()">🌱 Harakat (E)</button>
+  <button class="btn veh" onclick="cycleVehicle()">🚜 Mashina</button>
+  <button class="btn gold" onclick="openModal('market')">🛒 Bozor</button>
+  <button class="btn" onclick="openModal('barn')">🧺 Ombor</button>
+</div>
+
+<!-- Bottom Hotbar -->
+<div class="hotbar-wrap">
+  <div id="hotbar" class="hotbar"></div>
+</div>
+
+<!-- Market & Barn Modal -->
+<div id="modalBackdrop" class="modal-backdrop" onclick="backdropClick(event)">
+  <div class="modal-card" onclick="event.stopPropagation()">
+    <div class="modal-head">
+      <h2 id="modalTitle">Bozor</h2>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <button class="btn" onclick="switchModalTab('market')">🛒 Bozor (Urug‘lar)</button>
+        <button class="btn" onclick="switchModalTab('barn')">🧺 Ombor & Sotish</button>
+        <button class="btn" onclick="closeModal()">✕</button>
+      </div>
+    </div>
+    <div id="modalBody" class="grid-cards"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  // ---------------- EXPANDED CROPS & TOOLS ----------------
+  const CROPS = {
+    wheat:      { id: 'wheat',      name: 'Bug‘doy',       icon: '🌾', seedCost: 14, sellPrice: 36, growTime: 10, color: 0xf2c12e },
+    carrot:     { id: 'carrot',     name: 'Sabzi',         icon: '🥕', seedCost: 20, sellPrice: 50, growTime: 13, color: 0xf26419 },
+    tomato:     { id: 'tomato',     name: 'Pomidor',       icon: '🍅', seedCost: 26, sellPrice: 68, growTime: 15, color: 0xe63946 },
+    corn:       { id: 'corn',       name: 'Makkajo‘xori',  icon: '🌽', seedCost: 34, sellPrice: 88, growTime: 17, color: 0xffd166 },
+    pumpkin:    { id: 'pumpkin',    name: 'Qovoq',         icon: '🎃', seedCost: 42, sellPrice: 112, growTime: 20, color: 0xeb7a1a },
+    strawberry: { id: 'strawberry', name: 'Qulupnay',      icon: '🍓', seedCost: 48, sellPrice: 128, growTime: 18, color: 0xff2a55 },
+    sunflower:  { id: 'sunflower',  name: 'Kungaboqar',    icon: '🌻', seedCost: 30, sellPrice: 78, growTime: 14, color: 0xffbe0b },
+    watermelon: { id: 'watermelon', name: 'Tarvuz',        icon: '🍉', seedCost: 56, sellPrice: 148, growTime: 22, color: 0x2ec46d }
+  };
+
+  const HOTBAR_ITEMS = [
+    { key: 'hoe',        type: 'tool', name: 'Ketmon',      icon: '⛏️' },
+    { key: 'water',      type: 'tool', name: 'Leyka',       icon: '🚿' },
+    { key: 'scythe',     type: 'tool', name: 'O‘roq',        icon: '🧺' },
+    { key: 'wheat',      type: 'seed', name: 'Bug‘doy',     icon: '🌾' },
+    { key: 'carrot',     type: 'seed', name: 'Sabzi',       icon: '🥕' },
+    { key: 'tomato',     type: 'seed', name: 'Pomidor',     icon: '🍅' },
+    { key: 'corn',       type: 'seed', name: 'Makkajo‘xori',icon: '🌽' },
+    { key: 'pumpkin',    type: 'seed', name: 'Qovoq',       icon: '🎃' }
+  ];
+
+  // ---------------- GAME STATE ----------------
+  const state = {
+    coins: 350,
+    water: 100,
+    harvestedTotal: 0,
+    selectedSlot: 3, // Bug'doy
+    activeVehicle: null, // null | 'tractor' | 'harvester' | 'truck'
+    truckCargo: 0,
+    seeds: {
+      wheat: 6, carrot: 4, tomato: 3, corn: 3,
+      pumpkin: 2, strawberry: 2, sunflower: 3, watermelon: 2
+    },
+    barn: {
+      wheat: 0, carrot: 0, tomato: 0, corn: 0,
+      pumpkin: 0, strawberry: 0, sunflower: 0, watermelon: 0
+    },
+    dayElapsed: 0,
+    plots: []
+  };
+
+  // ---------------- THREE.JS SETUP ----------------
+  const canvas = document.getElementById('gameCanvas');
+  canvas.focus();
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x88d4ff);
+  scene.fog = new THREE.FogExp2(0x9be0ff, 0.0085);
+
+  const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 260);
+
+  const hemiLight = new THREE.HemisphereLight(0xfffbe6, 0x3f6e34, 0.92);
+  scene.add(hemiLight);
+
+  const sunLight = new THREE.DirectionalLight(0xfff4cc, 1.15);
+  sunLight.position.set(28, 42, 22);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.camera.near = 5;
+  sunLight.shadow.camera.far = 120;
+  const d = 36;
+  sunLight.shadow.camera.left = -d;
+  sunLight.shadow.camera.right = d;
+  sunLight.shadow.camera.top = d;
+  sunLight.shadow.camera.bottom = -d;
+  scene.add(sunLight);
+
+  // Expansive Valley Ground
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(110, 56),
+    new THREE.MeshStandardMaterial({ color: 0x56a847, roughness: 0.92, metalness: 0.02 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Larger Farmyard & Dirt Road
+  const yardPad = new THREE.Mesh(
+    new THREE.BoxGeometry(27, 0.14, 22),
+    new THREE.MeshStandardMaterial({ color: 0xb7935a, roughness: 0.9 })
+  );
+  yardPad.position.set(0, 0.05, 0.5);
+  yardPad.receiveShadow = true;
+  scene.add(yardPad);
+
+  const roadStrip = new THREE.Mesh(
+    new THREE.BoxGeometry(5.5, 0.1, 26),
+    new THREE.MeshStandardMaterial({ color: 0xa6834d, roughness: 0.95 })
+  );
+  roadStrip.position.set(0, 0.04, 18);
+  roadStrip.receiveShadow = true;
+  scene.add(roadStrip);
+
+  // Market Delivery Gate at south road end (z = 26)
+  const gatePostL = new THREE.Mesh(
+    new THREE.BoxGeometry(0.6, 3.2, 0.6),
+    new THREE.MeshStandardMaterial({ color: 0x7c4d2b, roughness: 0.85 })
+  );
+  gatePostL.position.set(-3.2, 1.6, 26);
+  gatePostL.castShadow = true;
+  scene.add(gatePostL);
+
+  const gatePostR = gatePostL.clone();
+  gatePostR.position.x = 3.2;
+  scene.add(gatePostR);
+
+  const gateSign = new THREE.Mesh(
+    new THREE.BoxGeometry(7.2, 0.9, 0.35),
+    new THREE.MeshStandardMaterial({ color: 0xf4b41a, roughness: 0.6 })
+  );
+  gateSign.position.set(0, 3.4, 26);
+  gateSign.castShadow = true;
+  scene.add(gateSign);
+
+  // MUCH BIGGER 3D Farmhouse / Barn Complex
+  function buildBigHouse(x, z) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xc93b2b, roughness: 0.78 });
+    const plasterMat = new THREE.MeshStandardMaterial({ color: 0xf7efe0, roughness: 0.8 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x3b2c22, roughness: 0.85 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x9ad8ff, roughness: 0.2, metalness: 0.2 });
+
+    const mainHall = new THREE.Mesh(new THREE.BoxGeometry(9.6, 4.4, 7.4), wallMat);
+    mainHall.position.set(0, 2.2, 0);
+    mainHall.castShadow = true;
+    mainHall.receiveShadow = true;
+    g.add(mainHall);
+
+    const sideWing = new THREE.Mesh(new THREE.BoxGeometry(5.2, 3.3, 5.4), plasterMat);
+    sideWing.position.set(6.8, 1.65, -0.6);
+    sideWing.castShadow = true;
+    sideWing.receiveShadow = true;
+    g.add(sideWing);
+
+    const porch = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.35, 2.4), trimMat);
+    porch.position.set(0, 0.18, 4.7);
+    porch.receiveShadow = true;
+    g.add(porch);
+
+    const mainRoof = new THREE.Mesh(new THREE.ConeGeometry(7.1, 3.1, 4), roofMat);
+    mainRoof.position.set(0, 5.95, 0);
+    mainRoof.rotation.y = Math.PI / 4;
+    mainRoof.scale.set(1.18, 1, 0.92);
+    mainRoof.castShadow = true;
+    g.add(mainRoof);
+
+    const wingRoof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 2.1, 4), roofMat);
+    wingRoof.position.set(6.8, 4.35, -0.6);
+    wingRoof.rotation.y = Math.PI / 4;
+    wingRoof.castShadow = true;
+    g.add(wingRoof);
+
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 1.1), trimMat);
+    chimney.position.set(-3.2, 6.2, -1.4);
+    chimney.castShadow = true;
+    g.add(chimney);
+
+    const door = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.5, 0.25), trimMat);
+    door.position.set(0, 1.25, 3.72);
+    g.add(door);
+
+    for (const wx of [-3.1, 3.1]) {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.25, 0.25), glassMat);
+      win.position.set(wx, 2.2, 3.72);
+      g.add(win);
+    }
+
+    scene.add(g);
+  }
+  buildBigHouse(-12.5, -11.5);
+
+  // Water Well on east side
+  function buildWell(x, z) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8d9499, roughness: 0.9 });
+    const waterMat = new THREE.MeshStandardMaterial({ color: 0x2998e3, roughness: 0.2, metalness: 0.1 });
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x6f4e37, roughness: 0.85 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x3d7a37, roughness: 0.8 });
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.55, 1.15, 16), stoneMat);
+    base.position.y = 0.58;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    g.add(base);
+
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.12, 0.2, 16), waterMat);
+    water.position.y = 1.02;
+    g.add(water);
+
+    for (const sx of [-1.1, 1.1]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.0, 0.18), postMat);
+      post.position.set(sx, 2.0, 0);
+      post.castShadow = true;
+      g.add(post);
+    }
+
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.85, 1.1, 4), roofMat);
+    roof.position.y = 3.35;
+    roof.rotation.y = Math.PI / 4;
+    roof.castShadow = true;
+    g.add(roof);
+
+    scene.add(g);
+  }
+  buildWell(14.5, -6.5);
+
+  // Decorative Trees
+  function buildTree(x, z, scale = 1) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.scale.setScalar(scale);
+
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.42, 2.3, 8),
+      new THREE.MeshStandardMaterial({ color: 0x6e472b, roughness: 0.9 })
+    );
+    trunk.position.y = 1.15;
+    trunk.castShadow = true;
+    g.add(trunk);
+
+    const crownMat = new THREE.MeshStandardMaterial({ color: 0x3b9138, roughness: 0.8 });
+    const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.6, 0), crownMat);
+    c1.position.y = 3.0;
+    c1.castShadow = true;
+    g.add(c1);
+
+    const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.18, 0), crownMat);
+    c2.position.set(0.85, 2.45, 0.5);
+    c2.castShadow = true;
+    g.add(c2);
+
+    scene.add(g);
+  }
+  [
+    [-20, 4, 1.15], [-19, 15, 1.0], [-9, 18, 1.2], [9, 18, 1.05],
+    [19, 13, 1.15], [20, 2, 0.95], [6, -18, 1.2], [-3, -18, 1.05],
+    [-26, -5, 1.3], [25, -14, 1.15]
+  ].forEach(([x, z, s]) => buildTree(x, z, s));
+
+  // ---------------- LARGER FARM FIELD (8 x 5 = 40 plots) ----------------
+  const plotGeo = new THREE.BoxGeometry(2.15, 0.28, 2.15);
+  const drySoilColor = 0x7b5332;
+  const wetSoilColor = 0x472d18;
+  const untilledColor = 0x997445;
+
+  function createPlots() {
+    const cols = 8, rows = 5;
+    const spacingX = 2.65, spacingZ = 2.75;
+    const startX = -((cols - 1) * spacingX) / 2;
+    const startZ = -((rows - 1) * spacingZ) / 2 - 0.5;
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = startX + c * spacingX;
+        const z = startZ + r * spacingZ;
+
+        const mat = new THREE.MeshStandardMaterial({ color: untilledColor, roughness: 0.95 });
+        const mesh = new THREE.Mesh(plotGeo, mat);
+        mesh.position.set(x, 0.16, z);
+        mesh.receiveShadow = true;
+        mesh.castShadow = true;
+        scene.add(mesh);
+
+        const plantGroup = new THREE.Group();
+        plantGroup.position.set(x, 0.3, z);
+        scene.add(plantGroup);
+
+        state.plots.push({
+          index: state.plots.length,
+          x, z,
+          tilled: false,
+          watered: false,
+          crop: null,
+          growth: 0,
+          ready: false,
+          soilMesh: mesh,
+          plantGroup
+        });
+      }
+    }
+  }
+  createPlots();
+
+  function refreshPlotVisual(plot) {
+    if (!plot.tilled) {
+      plot.soilMesh.material.color.setHex(untilledColor);
+    } else {
+      plot.soilMesh.material.color.setHex(plot.watered ? wetSoilColor : drySoilColor);
+    }
+
+    while (plot.plantGroup.children.length > 0) {
+      plot.plantGroup.remove(plot.plantGroup.children[0]);
+    }
+    if (!plot.crop) return;
+
+    const cropDef = CROPS[plot.crop];
+    const scale = 0.24 + plot.growth * 0.88;
+    const isRoundFruit = plot.crop === 'pumpkin' || plot.crop === 'watermelon';
+    const stalks = isRoundFruit ? 2 : 4;
+    const offsets = [
+      [-0.46, -0.46], [0.46, -0.46], [-0.46, 0.46], [0.46, 0.46]
+    ];
+
+    for (let i = 0; i < stalks; i++) {
+      const [ox, oz] = offsets[i % offsets.length];
+      const stemH = (plot.crop === 'corn' || plot.crop === 'sunflower' ? 1.3 : 0.72) * scale;
+      const stemMat = new THREE.MeshStandardMaterial({
+        color: plot.ready ? cropDef.color : (plot.watered ? 0x42b838 : 0x7ca644),
+        roughness: 0.7
+      });
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * scale, 0.13 * scale, stemH, 6), stemMat);
+      stem.position.set(ox * 0.78, stemH / 2, oz * 0.78);
+      stem.castShadow = true;
+      plot.plantGroup.add(stem);
+
+      if (plot.growth > 0.42) {
+        const fruitGeo = isRoundFruit
+          ? new THREE.SphereGeometry(0.32 * scale, 10, 8)
+          : new THREE.DodecahedronGeometry(0.24 * scale, 0);
+        const fruit = new THREE.Mesh(
+          fruitGeo,
+          new THREE.MeshStandardMaterial({ color: cropDef.color, roughness: 0.48 })
+        );
+        fruit.position.set(ox * 0.78, isRoundFruit ? 0.25 * scale : stemH * 0.88, oz * 0.78);
+        fruit.castShadow = true;
+        plot.plantGroup.add(fruit);
+      }
+    }
+  }
+
+  // ---------------- PLAYER FARMER CHARACTER ----------------
+  const farmer = new THREE.Group();
+  farmer.position.set(0, 0, 8.8);
+
+  const torso = new THREE.Mesh(
+    new THREE.BoxGeometry(0.75, 0.85, 0.45),
+    new THREE.MeshStandardMaterial({ color: 0x2b7de9, roughness: 0.7 })
+  );
+  torso.position.y = 1.15;
+  torso.castShadow = true;
+  farmer.add(torso);
+
+  const head = new THREE.Mesh(
+    new THREE.BoxGeometry(0.58, 0.58, 0.58),
+    new THREE.MeshStandardMaterial({ color: 0xf4c297, roughness: 0.65 })
+  );
+  head.position.y = 1.9;
+  head.castShadow = true;
+  farmer.add(head);
+
+  const hatMat = new THREE.MeshStandardMaterial({ color: 0xe6b43c, roughness: 0.85 });
+  const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.08, 16), hatMat);
+  hatBrim.position.y = 2.18;
+  hatBrim.castShadow = true;
+  farmer.add(hatBrim);
+
+  const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.34, 16), hatMat);
+  hatTop.position.y = 2.36;
+  hatTop.castShadow = true;
+  farmer.add(hatTop);
+
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x3b6ea5, roughness: 0.8 });
+  const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.72, 0.32), legMat);
+  leftLeg.position.set(-0.2, 0.36, 0);
+  leftLeg.castShadow = true;
+  farmer.add(leftLeg);
+
+  const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.72, 0.32), legMat);
+  rightLeg.position.set(0.2, 0.36, 0);
+  rightLeg.castShadow = true;
+  farmer.add(rightLeg);
+
+  const rightArm = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.68, 0.24),
+    new THREE.MeshStandardMaterial({ color: 0xf4c297, roughness: 0.65 })
+  );
+  rightArm.position.set(0.52, 1.2, 0);
+  rightArm.castShadow = true;
+  farmer.add(rightArm);
+
+  scene.add(farmer);
+
+  // ---------------- 3D MACHINES: TRAKTOR, KOMBAYN, YUK MASHINA ----------------
+  const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.42, 14);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x222629, roughness: 0.9 });
+
+  function addWheel(parent, x, y, z, scale = 1) {
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.position.set(x, y, z);
+    w.scale.setScalar(scale);
+    w.castShadow = true;
+    parent.add(w);
+  }
+
+  // 1. Traktor
+  const tractor = new THREE.Group();
+  tractor.position.set(-8.5, 0, 8.5);
+  const trBody = new THREE.Mesh(
+    new THREE.BoxGeometry(1.9, 1.3, 2.8),
+    new THREE.MeshStandardMaterial({ color: 0x2ea843, roughness: 0.65 })
+  );
+  trBody.position.y = 1.15;
+  trBody.castShadow = true;
+  tractor.add(trBody);
+  const trCab = new THREE.Mesh(
+    new THREE.BoxGeometry(1.75, 1.25, 1.45),
+    new THREE.MeshStandardMaterial({ color: 0xf4b41a, roughness: 0.6 })
+  );
+  trCab.position.set(0, 2.35, -0.45);
+  trCab.castShadow = true;
+  tractor.add(trCab);
+  addWheel(tractor, -1.05, 0.68, 0.85, 1.25);
+  addWheel(tractor, 1.05, 0.68, 0.85, 1.25);
+  addWheel(tractor, -0.95, 0.52, -0.95, 0.95);
+  addWheel(tractor, 0.95, 0.52, -0.95, 0.95);
+  scene.add(tractor);
+
+  // 2. Kombayn
+  const harvester = new THREE.Group();
+  harvester.position.set(8.5, 0, 8.5);
+  const hvBody = new THREE.Mesh(
+    new THREE.BoxGeometry(2.3, 1.7, 3.4),
+    new THREE.MeshStandardMaterial({ color: 0xf59f00, roughness: 0.65 })
+  );
+  hvBody.position.y = 1.45;
+  hvBody.castShadow = true;
+  harvester.add(hvBody);
+  const hvHeader = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 0.55, 1.1),
+    new THREE.MeshStandardMaterial({ color: 0xc92a2a, roughness: 0.7 })
+  );
+  hvHeader.position.set(0, 0.62, 2.05);
+  hvHeader.castShadow = true;
+  harvester.add(hvHeader);
+  addWheel(harvester, -1.25, 0.72, 1.0, 1.35);
+  addWheel(harvester, 1.25, 0.72, 1.0, 1.35);
+  addWheel(harvester, -1.1, 0.55, -1.1, 1.0);
+  addWheel(harvester, 1.1, 0.55, -1.1, 1.0);
+  scene.add(harvester);
+
+  // 3. Yuk mashinasi
+  const truck = new THREE.Group();
+  truck.position.set(5.5, 0, 14.5);
+  const tkCab = new THREE.Mesh(
+    new THREE.BoxGeometry(2.1, 1.7, 1.8),
+    new THREE.MeshStandardMaterial({ color: 0x2589bd, roughness: 0.6 })
+  );
+  tkCab.position.set(0, 1.35, 1.6);
+  tkCab.castShadow = true;
+  truck.add(tkCab);
+  const tkBed = new THREE.Mesh(
+    new THREE.BoxGeometry(2.25, 1.1, 3.1),
+    new THREE.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.85 })
+  );
+  tkBed.position.set(0, 1.15, -0.85);
+  tkBed.castShadow = true;
+  truck.add(tkBed);
+  addWheel(truck, -1.15, 0.58, 1.5, 1.05);
+  addWheel(truck, 1.15, 0.58, 1.5, 1.05);
+  addWheel(truck, -1.15, 0.58, -1.4, 1.05);
+  addWheel(truck, 1.15, 0.58, -1.4, 1.05);
+  scene.add(truck);
+
+  // Highlight ring around nearest plot
+  const highlightRing = new THREE.Mesh(
+    new THREE.RingGeometry(1.22, 1.38, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide })
+  );
+  highlightRing.rotation.x = -Math.PI / 2;
+  highlightRing.position.y = 0.32;
+  highlightRing.visible = false;
+  scene.add(highlightRing);
+
+  // ---------------- INPUT & CAMERA CONTROLS ----------------
+  const keys = Object.create(null);
+
+  function isTypingInField(target) {
+    if (!target) return false;
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (isTypingInField(e.target)) return;
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    keys[e.code] = true;
+
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) {
+      e.preventDefault();
+    }
+
+    if (k >= '1' && k <= '8') {
+      selectSlot(parseInt(k, 10) - 1);
+    } else if (k === 'e') {
+      interactWithNearestPlot();
+    } else if (k === 'q') {
+      clearOrTillNearestPlot();
+    } else if (k === 'f') {
+      toggleVehicle(state.activeVehicle === 'tractor' ? null : 'tractor');
+    } else if (k === 'g') {
+      toggleVehicle(state.activeVehicle === 'harvester' ? null : 'harvester');
+    } else if (k === 't') {
+      toggleVehicle(state.activeVehicle === 'truck' ? null : 'truck');
+    } else if (k === 'r') {
+      toggleVehicle(null);
+    } else if (k === 'b') {
+      openModal('market');
+    } else if (k === 'v') {
+      openModal('barn');
+    } else if (e.key === 'Escape') {
+      closeModal();
+    }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    keys[k] = false;
+    keys[e.code] = false;
+  });
+
+  window.addEventListener('blur', () => {
+    for (const prop of Object.keys(keys)) {
+      delete keys[prop];
+    }
+    joyActive = false;
+    joyVec.x = 0;
+    joyVec.y = 0;
+    joyKnob.style.transform = 'translate(0px, 0px)';
+  });
+
+  let camYaw = 0;
+  let camPitch = 0.52;
+  let camDist = 15.0;
+  let isDraggingCam = false;
+  let dragMoved = false;
+  let prevPointer = { x: 0, y: 0 };
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.target !== canvas) return;
+    canvas.focus();
+    isDraggingCam = true;
+    dragMoved = false;
+    prevPointer = { x: e.clientX, y: e.clientY };
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!isDraggingCam) return;
+    const dx = e.clientX - prevPointer.x;
+    const dy = e.clientY - prevPointer.y;
+    if (Math.hypot(dx, dy) > 4) dragMoved = true;
+    prevPointer = { x: e.clientX, y: e.clientY };
+    camYaw -= dx * 0.0065;
+    camPitch = Math.max(0.22, Math.min(1.15, camPitch + dy * 0.0055));
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    if (!isDraggingCam) return;
+    isDraggingCam = false;
+    if (!dragMoved && e.target === canvas) {
+      if (e.button === 2) clearOrTillNearestPlot();
+      else interactWithNearestPlot();
+    }
+  });
+
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('wheel', (e) => {
+    camDist = Math.max(7.5, Math.min(25, camDist + e.deltaY * 0.01));
+  }, { passive: true });
+
+  const joyZone = document.getElementById('joyZone');
+  const joyKnob = document.getElementById('joyKnob');
+  let joyVec = { x: 0, y: 0 };
+  let joyActive = false;
+
+  function setJoystick(clientX, clientY) {
+    const rect = joyZone.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = 38;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const len = Math.hypot(dx, dy);
+    if (len > maxR) {
+      dx = (dx / len) * maxR;
+      dy = (dy / len) * maxR;
+    }
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    joyVec.x = dx / maxR;
+    joyVec.y = dy / maxR;
+  }
+
+  joyZone.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    joyActive = true;
+    joyZone.setPointerCapture(e.pointerId);
+    setJoystick(e.clientX, e.clientY);
+  });
+  joyZone.addEventListener('pointermove', (e) => {
+    if (!joyActive) return;
+    setJoystick(e.clientX, e.clientY);
+  });
+  joyZone.addEventListener('pointerup', () => {
+    joyActive = false;
+    joyVec.x = 0; joyVec.y = 0;
+    joyKnob.style.transform = 'translate(0px, 0px)';
+  });
+
+  // ---------------- VEHICLE & FARMING LOGIC ----------------
+  function getActiveActor() {
+    if (state.activeVehicle === 'tractor') return tractor;
+    if (state.activeVehicle === 'harvester') return harvester;
+    if (state.activeVehicle === 'truck') return truck;
+    return farmer;
+  }
+
+  function toggleVehicle(veh) {
+    state.activeVehicle = veh;
+    if (veh === 'tractor') {
+      farmer.position.set(tractor.position.x + 1.8, 0, tractor.position.z + 1.2);
+      showToast('🚜 Traktorga o‘tildi! Poliz ustidan haydab yerni ag‘daring.');
+    } else if (veh === 'harvester') {
+      farmer.position.set(harvester.position.x + 1.9, 0, harvester.position.z + 1.2);
+      showToast('🌾 Kombaynga o‘tildi! Pishgan bug‘doy va ekinlarni o‘rib oling.');
+    } else if (veh === 'truck') {
+      if (state.truckCargo === 0) {
+        loadTruckFromBarn();
+      }
+      showToast(`🚚 Yuk mashinasiga o‘tildi! (Yuk: ${state.truckCargo} dona) Janubdagi darvozaga boring.`);
+    } else {
+      showToast('🚶 Piyoda fermer rejimiga qaytildi.');
+    }
+    updateHUD();
+  }
+
+  function cycleVehicle() {
+    const order = [null, 'tractor', 'harvester', 'truck'];
+    const next = order[(order.indexOf(state.activeVehicle) + 1) % order.length];
+    toggleVehicle(next);
+  }
+
+  function loadTruckFromBarn() {
+    let total = 0;
+    for (const k of Object.keys(state.barn)) {
+      total += state.barn[k] || 0;
+      state.barn[k] = 0;
+    }
+    state.truckCargo += total;
+    return total;
+  }
+
+  function applyMachineFieldEffects(actor) {
+    for (const p of state.plots) {
+      const dist = Math.hypot(p.x - actor.position.x, p.z - actor.position.z);
+      if (dist > 1.75) continue;
+
+      if (state.activeVehicle === 'tractor' && !p.tilled) {
+        p.tilled = true;
+        refreshPlotVisual(p);
+      } else if (state.activeVehicle === 'harvester' && p.ready && p.crop) {
+        const cropId = p.crop;
+        state.barn[cropId] = (state.barn[cropId] || 0) + 1;
+        state.harvestedTotal += 1;
+        p.crop = null;
+        p.growth = 0;
+        p.ready = false;
+        p.watered = false;
+        refreshPlotVisual(p);
+      }
+    }
+
+    if (state.activeVehicle === 'truck' && state.truckCargo > 0) {
+      if (actor.position.z >= 24.2 && Math.abs(actor.position.x) <= 3.6) {
+        const bonusEarned = Math.round(state.truckCargo * 55 * 1.2);
+        const count = state.truckCargo;
+        state.truckCargo = 0;
+        state.coins += bonusEarned;
+        showToast(`🚚 ${count} dona hosil darvozada sotildi! +💰 ${bonusEarned} (+20% bonus)`);
+      }
+    }
+  }
+
+  function getNearestPlot(maxDist = 3.2) {
+    const actor = getActiveActor();
+    let best = null;
+    let bestD = maxDist;
+    for (const p of state.plots) {
+      const d = Math.hypot(p.x - actor.position.x, p.z - actor.position.z);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  function swingArm() {
+    rightArm.rotation.x = -1.25;
+    setTimeout(() => { rightArm.rotation.x = 0; }, 160);
+  }
+
+  function interactWithNearestPlot() {
+    const actor = getActiveActor();
+    const plot = getNearestPlot(3.2);
+    if (!plot) {
+      if (Math.hypot(14.5 - actor.position.x, -6.5 - actor.position.z) < 3.8) {
+        state.water = 100;
+        if (!state.activeVehicle) swingArm();
+        showToast('💧 Quduqdan suv 100% ga to‘ldirildi!');
+        updateHUD();
+        return;
+      }
+      showToast('Polizga yaqinroq boring!');
+      return;
+    }
+
+    if (!state.activeVehicle) swingArm();
+    const item = HOTBAR_ITEMS[state.selectedSlot];
+
+    if (plot.ready && plot.crop) {
+      const cropId = plot.crop;
+      state.barn[cropId] = (state.barn[cropId] || 0) + 1;
+      state.harvestedTotal += 1;
+      plot.crop = null; plot.growth = 0; plot.ready = false; plot.watered = false;
+      refreshPlotVisual(plot);
+      showToast(`🧺 ${CROPS[cropId].name} yig‘ib olindi!`);
+      updateHUD();
+      return;
+    }
+
+    if (item.key === 'scythe') {
+      showToast('Pishgan ekinlarga yaqinlashing yoki Kombayn (G) bilan o‘ring.');
+      return;
+    }
+
+    if (item.key === 'hoe') {
+      if (!plot.tilled) {
+        plot.tilled = true;
+        refreshPlotVisual(plot);
+        showToast('⛏️ Yer yumshatildi!');
+      } else {
+        showToast('Poliz allaqachon yumshatilgan.');
+      }
+      updateHUD();
+      return;
+    }
+
+    if (item.key === 'water') {
+      if (state.water <= 0) {
+        showToast('💧 Suv tugadi! Quduqqa boring.');
+        return;
+      }
+      if (!plot.tilled) {
+        showToast('Avval yerni yumshating.');
+        return;
+      }
+      if (!plot.watered) {
+        plot.watered = true;
+        state.water = Math.max(0, state.water - 4);
+        refreshPlotVisual(plot);
+        showToast('🚿 Poliz sug‘orildi!');
+      }
+      updateHUD();
+      return;
+    }
+
+    if (item.type === 'seed') {
+      const cropId = item.key;
+      if ((state.seeds[cropId] || 0) <= 0) {
+        showToast(`❌ ${CROPS[cropId].name} urug‘i tugadi! Bozordan oling.`);
+        return;
+      }
+      if (!plot.tilled) plot.tilled = true;
+      if (plot.crop) {
+        showToast('Bu polizda allaqachon ekin bor.');
+        return;
+      }
+      state.seeds[cropId] -= 1;
+      plot.crop = cropId;
+      plot.growth = 0.05;
+      plot.ready = false;
+      refreshPlotVisual(plot);
+      showToast(`🌱 ${CROPS[cropId].name} ekildi!`);
+      updateHUD();
+    }
+  }
+
+  function clearOrTillNearestPlot() {
+    const plot = getNearestPlot(3.2);
+    if (!plot) return;
+    if (!state.activeVehicle) swingArm();
+    if (plot.crop) {
+      plot.crop = null; plot.growth = 0; plot.ready = false;
+      refreshPlotVisual(plot);
+      showToast('Poliz tozalandi.');
+    } else {
+      plot.tilled = !plot.tilled;
+      refreshPlotVisual(plot);
+      showToast(plot.tilled ? 'Yer yumshatildi.' : 'Yer tekislandi.');
+    }
+  }
+
+  function waterAllOrRefill() {
+    if (state.water < 20) {
+      state.water = 100;
+      showToast('💧 Suv zaxirasi 100% ga to‘ldirildi!');
+      updateHUD();
+      return;
+    }
+    let count = 0;
+    for (const p of state.plots) {
+      if (p.tilled && !p.watered && state.water >= 3) {
+        p.watered = true;
+        state.water -= 3;
+        count++;
+        refreshPlotVisual(p);
+      }
+    }
+    showToast(count > 0 ? `🚿 ${count} ta poliz sug‘orildi!` : '💧 Suv quvvati 100%!');
+    if (count === 0) state.water = 100;
+    updateHUD();
+  }
+
+  // ---------------- HOTBAR & MODAL UI ----------------
+  function selectSlot(idx) {
+    state.selectedSlot = idx;
+    renderHotbar();
+  }
+
+  function renderHotbar() {
+    const el = document.getElementById('hotbar');
+    el.innerHTML = '';
+    HOTBAR_ITEMS.forEach((it, i) => {
+      const div = document.createElement('div');
+      div.className = 'slot' + (i === state.selectedSlot ? ' active' : '');
+      div.onclick = () => selectSlot(i);
+      const countText = it.type === 'seed' ? (state.seeds[it.key] || 0) : '';
+      div.innerHTML = `
+        <span class="num">${i + 1}</span>
+        <span class="ico">${it.icon}</span>
+        <span class="lbl">${it.name}</span>
+        ${countText !== '' ? `<span class="cnt">${countText}</span>` : ''}
+      `;
+      el.appendChild(div);
+    });
+  }
+
+  let activeModalTab = 'market';
+  function openModal(tab) {
+    activeModalTab = tab || 'market';
+    document.getElementById('modalBackdrop').classList.add('open');
+    renderModal();
+  }
+  function closeModal() {
+    document.getElementById('modalBackdrop').classList.remove('open');
+    canvas.focus();
+  }
+  function switchModalTab(tab) {
+    activeModalTab = tab;
+    renderModal();
+  }
+  function backdropClick(e) {
+    if (e.target.id === 'modalBackdrop') closeModal();
+  }
+
+  function renderModal() {
+    const titleEl = document.getElementById('modalTitle');
+    const bodyEl = document.getElementById('modalBody');
+    bodyEl.innerHTML = '';
+
+    if (activeModalTab === 'market') {
+      titleEl.textContent = `🛒 Bozor — 8 xil Urug‘ (💰 ${state.coins})`;
+      Object.values(CROPS).forEach((c) => {
+        const card = document.createElement('div');
+        card.className = 'shop-item';
+        card.innerHTML = `
+          <div class="top"><span>${c.icon} ${c.name}</span><span>💰 ${c.seedCost}</span></div>
+          <div class="meta">O‘sish: ~${c.growTime}s · Sotish: 💰 ${c.sellPrice}<br>Sizda: <b>${state.seeds[c.id] || 0}</b> ta urug‘</div>
+          <button class="btn primary" onclick="buySeed('${c.id}')">Sotib olish</button>
+        `;
+        bodyEl.appendChild(card);
+      });
+    } else {
+      titleEl.textContent = `🧺 Ombor — Hosilni Sotish (💰 ${state.coins})`;
+      Object.values(CROPS).forEach((c) => {
+        const have = state.barn[c.id] || 0;
+        const card = document.createElement('div');
+        card.className = 'shop-item';
+        card.innerHTML = `
+          <div class="top"><span>${c.icon} ${c.name}</span><span>💰 ${c.sellPrice}/dona</span></div>
+          <div class="meta">Omborda: <b>${have}</b> dona hosil</div>
+          <button class="btn gold" ${have <= 0 ? 'disabled style="opacity:0.45;cursor:not-allowed"' : ''} onclick="sellCrop('${c.id}')">
+            Sotish (+💰 ${have * c.sellPrice})
+          </button>
+        `;
+        bodyEl.appendChild(card);
+      });
+    }
+  }
+
+  window.buySeed = (cropId) => {
+    const c = CROPS[cropId];
+    if (state.coins < c.seedCost) {
+      showToast('❌ Tangalar yetarli emas!');
+      return;
+    }
+    state.coins -= c.seedCost;
+    state.seeds[cropId] = (state.seeds[cropId] || 0) + 1;
+    showToast(`🌱 ${c.name} urug‘i sotib olindi!`);
+    updateHUD();
+    renderModal();
+  };
+
+  window.sellCrop = (cropId) => {
+    const c = CROPS[cropId];
+    const qty = state.barn[cropId] || 0;
+    if (qty <= 0) return;
+    const earned = qty * c.sellPrice;
+    state.barn[cropId] = 0;
+    state.coins += earned;
+    showToast(`💰 ${qty} ta ${c.name} sotildi: +${earned} tanga!`);
+    updateHUD();
+    renderModal();
+  };
+
+  window.toggleHelp = () => document.getElementById('helpBox').classList.toggle('open');
+  window.openModal = openModal;
+  window.closeModal = closeModal;
+  window.switchModalTab = switchModalTab;
+  window.backdropClick = backdropClick;
+  window.waterAllOrRefill = waterAllOrRefill;
+  window.interactWithNearestPlot = interactWithNearestPlot;
+  window.toggleVehicle = toggleVehicle;
+  window.cycleVehicle = cycleVehicle;
+
+  // ---------------- HUD & TOAST ----------------
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  function updateHUD() {
+    document.getElementById('coinsVal').textContent = state.coins;
+    document.getElementById('waterVal').textContent = state.water;
+    document.getElementById('harvestCountVal').textContent = state.harvestedTotal;
+
+    const modeMap = {
+      null: 'Fermer',
+      tractor: 'Traktor',
+      harvester: 'Kombayn',
+      truck: `Yuk mashina (${state.truckCargo})`
+    };
+    document.getElementById('modeVal').textContent = modeMap[state.activeVehicle];
+
+    document.getElementById('btnTractor').classList.toggle('active-veh', state.activeVehicle === 'tractor');
+    document.getElementById('btnHarvester').classList.toggle('active-veh', state.activeVehicle === 'harvester');
+    document.getElementById('btnTruck').classList.toggle('active-veh', state.activeVehicle === 'truck');
+
+    const dayNum = Math.floor(state.dayElapsed / 60) + 1;
+    const dayPhase = (state.dayElapsed % 60) < 38 ? 'Kunduz' : 'Oqshom';
+    document.getElementById('dayTimeVal').textContent = `${dayNum}-kun · ${dayPhase}`;
+
+    renderHotbar();
+
+    const nearest = getNearestPlot(3.2);
+    const tip = document.getElementById('contextTip');
+    if (state.activeVehicle === 'truck') {
+      tip.innerHTML = `🚚 <b>Yuk mashinasi</b> (Yuk: <b>${state.truckCargo}</b>) — Janubdagi sariq darvozaga haydang (+20% bonus). Chiqish: <kbd>R</kbd>`;
+      highlightRing.visible = false;
+    } else if (nearest) {
+      if (nearest.ready && nearest.crop) {
+        tip.innerHTML = `✨ <b>${CROPS[nearest.crop].name}</b> pishdi! Yig‘ish uchun <kbd>E</kbd> bosing yoki Kombayn (<kbd>G</kbd>) bilan o‘ring.`;
+      } else if (nearest.crop) {
+        const pct = Math.min(100, Math.round(nearest.growth * 100));
+        tip.innerHTML = `🌱 <b>${CROPS[nearest.crop].name}</b> o‘smoqda (${pct}%) · ${nearest.watered ? '💧 Sug‘orilgan' : '☀️ Sug‘orish kerak'}`;
+      } else if (!nearest.tilled) {
+        tip.innerHTML = `⛏️ Bo‘sh yer. Traktor (<kbd>F</kbd>) bilan ag‘daring yoki <kbd>E</kbd> bosing.`;
+      } else {
+        tip.innerHTML = `🌾 Tayyor poliz. Urug‘ ekish uchun <kbd>E</kbd> bosing.`;
+      }
+      highlightRing.visible = true;
+      highlightRing.position.set(nearest.x, 0.32, nearest.z);
+    } else {
+      highlightRing.visible = false;
+      tip.innerHTML = `WASD bilan yuring · <kbd>F</kbd> Traktor · <kbd>G</kbd> Kombayn · <kbd>T</kbd> Yuk mashina · <kbd>R</kbd> Piyoda`;
+    }
+  }
+
+  // ---------------- MAIN ANIMATION LOOP ----------------
+  let lastTime = performance.now();
+  let walkPhase = 0;
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
+
+    state.dayElapsed += dt;
+    const isEvening = ((state.dayElapsed % 60) / 60) > 0.65;
+    const targetSky = new THREE.Color(isEvening ? 0xf29e6d : 0x88d4ff);
+    scene.background.lerp(targetSky, dt * 1.5);
+    scene.fog.color.lerp(targetSky, dt * 1.5);
+    sunLight.intensity = isEvening ? 0.72 : 1.15;
+
+    for (const p of state.plots) {
+      if (p.crop && !p.ready) {
+        const def = CROPS[p.crop];
+        const speedMult = p.watered ? 1.45 : 0.75;
+        p.growth += (dt / def.growTime) * speedMult;
+        if (p.growth >= 1) {
+          p.growth = 1;
+          p.ready = true;
+        }
+        refreshPlotVisual(p);
+      }
+    }
+
+    const modalOpen = document.getElementById('modalBackdrop').classList.contains('open');
+    let moveX = modalOpen ? 0 : joyVec.x;
+    let moveZ = modalOpen ? 0 : joyVec.y;
+
+    if (!modalOpen) {
+      if (keys['w'] || keys['arrowup'] || keys['KeyW'] || keys['ArrowUp']) moveZ -= 1;
+      if (keys['s'] || keys['arrowdown'] || keys['KeyS'] || keys['ArrowDown']) moveZ += 1;
+      if (keys['a'] || keys['arrowleft'] || keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+      if (keys['d'] || keys['arrowright'] || keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+    }
+
+    const actor = getActiveActor();
+    const mag = Math.hypot(moveX, moveZ);
+
+    if (mag > 0.05) {
+      const nx = moveX / Math.max(1, mag);
+      const nz = moveZ / Math.max(1, mag);
+
+      // Camera-relative horizontal basis:
+      // forward vector on XZ plane from camera toward target is (-sin(camYaw), -cos(camYaw))
+      // right vector on XZ plane is (cos(camYaw), -sin(camYaw))
+      const forwardX = -Math.sin(camYaw);
+      const forwardZ = -Math.cos(camYaw);
+      const rightX = Math.cos(camYaw);
+      const rightZ = -Math.sin(camYaw);
+
+      // nz < 0 means pressing W / Up -> move along forward (+forwardX, +forwardZ)
+      // nz > 0 means pressing S / Down -> move along -forward (-forwardX, -forwardZ)
+      const worldDx = rightX * nx - forwardX * nz;
+      const worldDz = rightZ * nx - forwardZ * nz;
+      const speed = state.activeVehicle ? 8.8 : 6.8;
+
+      actor.position.x = Math.max(-28, Math.min(28, actor.position.x + worldDx * speed * dt));
+      actor.position.z = Math.max(-22, Math.min(27, actor.position.z + worldDz * speed * dt));
+      actor.rotation.y = Math.atan2(worldDx, worldDz);
+
+      if (!state.activeVehicle) {
+        walkPhase += dt * 11;
+        leftLeg.rotation.x = Math.sin(walkPhase) * 0.55;
+        rightLeg.rotation.x = -Math.sin(walkPhase) * 0.55;
+      } else {
+        applyMachineFieldEffects(actor);
+      }
+    } else if (!state.activeVehicle) {
+      leftLeg.rotation.x *= 0.8;
+      rightLeg.rotation.x *= 0.8;
+    }
+
+    farmer.visible = !state.activeVehicle;
+
+    const horizDist = Math.cos(camPitch) * camDist;
+    const vertDist = Math.sin(camPitch) * camDist;
+    camera.position.set(
+      actor.position.x + Math.sin(camYaw) * horizDist,
+      actor.position.y + vertDist + 1.2,
+      actor.position.z + Math.cos(camYaw) * horizDist
+    );
+    camera.lookAt(actor.position.x, actor.position.y + 1.1, actor.position.z);
+
+    updateHUD();
+    renderer.render(scene, camera);
+  }
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Demo ready wheat & sunflower plots so harvesting works immediately
+  state.plots[0].tilled = true; state.plots[0].watered = true; state.plots[0].crop = 'wheat'; state.plots[0].growth = 1.0; state.plots[0].ready = true; refreshPlotVisual(state.plots[0]);
+  state.plots[1].tilled = true; state.plots[1].watered = true; state.plots[1].crop = 'wheat'; state.plots[1].growth = 1.0; state.plots[1].ready = true; refreshPlotVisual(state.plots[1]);
+  state.plots[2].tilled = true; state.plots[2].watered = true; state.plots[2].crop = 'sunflower'; state.plots[2].growth = 0.7; refreshPlotVisual(state.plots[2]);
+
+  updateHUD();
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>
